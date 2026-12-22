@@ -9,8 +9,9 @@
 
 ## Applying & Managing Presets
 
-- Browse **180 built-in presets** across 18 categories in the left sidebar (`All`, `Favs`, `Recent`, `Custom`, `LUTs`).
-- Live preset thumbnails are rendered directly from your active uploaded photo as you scroll.
+- Browse **326 built-in presets** across **14 collection folders (`01 POR`–`14 COR`)** and **18 categories** in the left sidebar (`All`, `Favs`, `Recent`, `Custom`, `LUTs`).
+- By default, every preset card displays a **consistent built-in local reference photograph** (`Ref Preview`) processed through the real 15-stage engine so you can recognize each look instantly without reading its name.
+- After uploading a photo, click **`My Photo`** in the preset sidebar to preview all 326 presets live on your actual photograph (toggle back to **`Ref Preview`** anytime), or click **Try Sample Photo** on the empty canvas to inspect presets full-screen on the built-in scene.
 - Use the **Intensity** slider (`0–100%`) to blend any preset smoothly. Setting Intensity to `0%` restores the exact unmodified baseline.
 - Click **Save** to store your current edit stack as a session custom preset, or **Import** / **Export** JSON files to reuse custom presets across future sessions.
 - Open the **LUTs** tab to import validated 1D or 3D `.cube` LUT files.

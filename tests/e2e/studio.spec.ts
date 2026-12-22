@@ -98,7 +98,8 @@ test.describe('Personal and Local Only Studio — End-to-End Workflows', () => {
     const baselineMean = await getCanvasMean();
     expect(baselineMean).toBeGreaterThan(30); // Must render real non-blank WebGL2 pixels!
 
-    // 3. Verify live preset thumbnails render actual data URLs from uploaded photo
+    // 3. Verify Ref Preview -> My Photo toggle renders live preset thumbnails from uploaded photo
+    await page.getByRole('button', { name: 'My Photo' }).click();
     const firstPresetImg = page.locator('aside img').first();
     await expect(firstPresetImg).toBeVisible({ timeout: 10000 });
     const thumbSrc = await firstPresetImg.getAttribute('src');

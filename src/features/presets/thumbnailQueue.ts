@@ -3,80 +3,154 @@ import { processImageCpu, type PixelBuffer } from '../../engine/core/cpuPipeline
 import { createDefaultAdjustments } from '../../engine/core/defaults';
 import type { ParsedLut, PresetDefinition } from '../../engine/core/types';
 
+export type PresetPreviewMode = 'reference' | 'photo';
+
+const REFERENCE_ASSET_URL = './assets/preset-reference.jpg';
+const THUMB_MAX_EDGE = 156;
+
+function downscaleToSmallBuffer(source: HTMLImageElement | ImageData): PixelBuffer | null {
+  const srcW = source.width;
+  const srcH = source.height;
+  if (!srcW || !srcH) return null;
+  const scale = Math.min(1, THUMB_MAX_EDGE / Math.max(srcW, srcH, 1));
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+
+  if (source instanceof ImageData) {
+    const tmp = document.createElement('canvas');
+    tmp.width = srcW;
+    tmp.height = srcH;
+    const tmpCtx = tmp.getContext('2d');
+    if (!tmpCtx) return null;
+    tmpCtx.putImageData(source, 0, 0);
+    ctx.drawImage(tmp, 0, 0, w, h);
+  } else {
+    ctx.drawImage(source, 0, 0, w, h);
+  }
+
+  const small = ctx.getImageData(0, 0, w, h);
+  return { data: small.data, width: w, height: h };
+}
+
 /**
- * Lazy, bounded LRU queue for generating live preset preview thumbnails
- * from the user's ACTUAL uploaded photograph (never stock photos).
+ * Dual-source lazy LRU queue for generating real pixel-accurate preset previews.
+ * - 'reference' mode renders all 326 presets against the single bundled local calibration photo.
+ * - 'photo' mode renders all 326 presets against the user's active uploaded photograph.
+ * Both caches stay isolated so toggling Ref Preview <-> My Photo is instantaneous.
  */
 class PresetThumbnailQueue {
-  private sourceKey = '';
-  private sourceSmall: PixelBuffer | null = null;
-  private cache = new Map<string, string>(); // key = `${sourceKey}::${presetId}` -> dataURL
+  private refSmall: PixelBuffer | null = null;
+  private refLoadPromise: Promise<boolean> | null = null;
+  private refCache = new Map<string, string>(); // key = presetId -> dataURL
+
+  private photoKey = '';
+  private photoSmall: PixelBuffer | null = null;
+  private photoCache = new Map<string, string>(); // key = `${photoKey}::${presetId}` -> dataURL
+
   private pending = new Map<string, Array<(url: string) => void>>();
-  private queue: Array<{ preset: PresetDefinition; key: string; lut?: ParsedLut | null }> = [];
+  private queue: Array<{
+    mode: PresetPreviewMode;
+    cacheKey: string;
+    sourceKey: string;
+    preset: PresetDefinition;
+    lut?: ParsedLut | null;
+  }> = [];
   private running = false;
-  private readonly maxCache = 260;
+  private readonly maxCache = 360;
 
-  public setSource(sourceId: string, previewData: ImageData): void {
-    if (this.sourceKey === sourceId && this.sourceSmall) return;
-    this.sourceKey = sourceId;
-    this.queue = [];
-    this.pending.clear();
-    // Clear previous photo's cached thumbnails so memory stays bounded
-    this.cache.clear();
+  public loadReferenceSource(): Promise<boolean> {
+    if (this.refSmall) return Promise.resolve(true);
+    if (this.refLoadPromise) return this.refLoadPromise;
 
-    const maxEdge = 156;
-    const scale = Math.min(1, maxEdge / Math.max(previewData.width, previewData.height, 1));
-    const w = Math.max(1, Math.round(previewData.width * scale));
-    const h = Math.max(1, Math.round(previewData.height * scale));
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
+    this.refLoadPromise = new Promise<boolean>((resolve) => {
+      if (typeof Image === 'undefined') {
+        resolve(false);
+        return;
+      }
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        const small = downscaleToSmallBuffer(img);
+        this.refSmall = small;
+        this.refLoadPromise = small ? this.refLoadPromise : null;
+        resolve(Boolean(small));
+      };
+      img.onerror = () => {
+        this.refLoadPromise = null;
+        resolve(false);
+      };
+      img.src = REFERENCE_ASSET_URL;
+    });
 
-    const tmp = document.createElement('canvas');
-    tmp.width = previewData.width;
-    tmp.height = previewData.height;
-    const tmpCtx = tmp.getContext('2d');
-    if (!tmpCtx) return;
-    tmpCtx.putImageData(previewData, 0, 0);
-    ctx.drawImage(tmp, 0, 0, w, h);
-    const small = ctx.getImageData(0, 0, w, h);
-    this.sourceSmall = { data: small.data, width: w, height: h };
+    return this.refLoadPromise;
   }
 
-  public clear(): void {
-    this.sourceKey = '';
-    this.sourceSmall = null;
-    this.cache.clear();
-    this.pending.clear();
-    this.queue = [];
-    this.running = false;
+  public isReferenceReady(): boolean {
+    return Boolean(this.refSmall);
   }
 
-  public getCached(presetId: string): string | undefined {
-    return this.cache.get(`${this.sourceKey}::${presetId}`);
+  public setPhotoSource(sourceId: string, previewData: ImageData): void {
+    if (this.photoKey === sourceId && this.photoSmall) return;
+    this.photoKey = sourceId;
+    this.photoCache.clear();
+    // Clear stale queued jobs for old photos while preserving reference jobs
+    this.queue = this.queue.filter((j) => j.mode === 'reference');
+    this.photoSmall = downscaleToSmallBuffer(previewData);
+  }
+
+  public clearPhotoSource(): void {
+    this.photoKey = '';
+    this.photoSmall = null;
+    this.photoCache.clear();
+    this.queue = this.queue.filter((j) => j.mode === 'reference');
+  }
+
+  public getCached(mode: PresetPreviewMode, presetId: string): string | undefined {
+    if (mode === 'reference') {
+      return this.refCache.get(presetId);
+    }
+    if (!this.photoKey) return undefined;
+    return this.photoCache.get(`${this.photoKey}::${presetId}`);
   }
 
   public request(
+    mode: PresetPreviewMode,
     preset: PresetDefinition,
     onReady: (dataUrl: string) => void,
     lut?: ParsedLut | null,
   ): void {
-    if (!this.sourceSmall) return;
-    const key = `${this.sourceKey}::${preset.id}`;
-    const hit = this.cache.get(key);
+    const activeSmall = mode === 'reference' ? this.refSmall : this.photoSmall;
+    if (!activeSmall) {
+      if (mode === 'reference') {
+        void this.loadReferenceSource().then((ok) => {
+          if (ok) this.request(mode, preset, onReady, lut);
+        });
+      }
+      return;
+    }
+
+    const sourceKey = mode === 'reference' ? 'ref' : this.photoKey;
+    const cacheKey = mode === 'reference' ? preset.id : `${this.photoKey}::${preset.id}`;
+    const cacheMap = mode === 'reference' ? this.refCache : this.photoCache;
+    const hit = cacheMap.get(cacheKey);
     if (hit) {
       onReady(hit);
       return;
     }
-    const existing = this.pending.get(key);
+
+    const pendingKey = `${mode}::${cacheKey}`;
+    const existing = this.pending.get(pendingKey);
     if (existing) {
       existing.push(onReady);
       return;
     }
-    this.pending.set(key, [onReady]);
-    this.queue.push({ preset, key, lut });
+    this.pending.set(pendingKey, [onReady]);
+    this.queue.push({ mode, cacheKey, sourceKey, preset, lut });
     this.scheduleNext();
   }
 
@@ -85,17 +159,18 @@ class PresetThumbnailQueue {
     this.running = true;
 
     const runBatch = () => {
-      const src = this.sourceSmall;
-      const startKey = this.sourceKey;
-      if (!src || this.queue.length === 0) {
+      if (this.queue.length === 0) {
         this.running = false;
         return;
       }
 
-      // Process up to 3 small (~156px) thumbnails per idle slice to keep UI silky smooth
-      const batch = this.queue.splice(0, 3);
+      // Process 4 small (~156px) thumbnails per idle slice for fast visual population
+      const batch = this.queue.splice(0, 4);
       for (const job of batch) {
-        if (this.sourceKey !== startKey) break;
+        const src = job.mode === 'reference' ? this.refSmall : this.photoSmall;
+        if (!src) continue;
+        if (job.mode === 'photo' && job.sourceKey !== this.photoKey) continue;
+
         const params = applyPresetWithIntensity(
           createDefaultAdjustments(),
           job.preset.adjustments,
@@ -113,31 +188,33 @@ class PresetThumbnailQueue {
         const imgData = new Uint8ClampedArray(out.data.byteLength);
         imgData.set(out.data);
         ctx.putImageData(new ImageData(imgData, out.width, out.height), 0, 0);
-        const url = c.toDataURL('image/webp', 0.72);
+        const url = c.toDataURL('image/webp', 0.74);
 
-        if (this.cache.size >= this.maxCache) {
-          const oldest = this.cache.keys().next().value;
-          if (oldest) this.cache.delete(oldest);
+        const cacheMap = job.mode === 'reference' ? this.refCache : this.photoCache;
+        if (cacheMap.size >= this.maxCache) {
+          const oldest = cacheMap.keys().next().value;
+          if (oldest) cacheMap.delete(oldest);
         }
-        this.cache.set(job.key, url);
+        cacheMap.set(job.cacheKey, url);
 
-        const cbs = this.pending.get(job.key) ?? [];
-        this.pending.delete(job.key);
+        const pendingKey = `${job.mode}::${job.cacheKey}`;
+        const cbs = this.pending.get(pendingKey) ?? [];
+        this.pending.delete(pendingKey);
         for (const cb of cbs) cb(url);
       }
 
       this.running = false;
-      if (this.queue.length > 0 && this.sourceKey === startKey) {
+      if (this.queue.length > 0) {
         if (typeof requestIdleCallback === 'function') {
-          requestIdleCallback(runBatch, { timeout: 60 });
+          requestIdleCallback(runBatch, { timeout: 50 });
         } else {
-          setTimeout(runBatch, 12);
+          setTimeout(runBatch, 10);
         }
       }
     };
 
     if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(runBatch, { timeout: 60 });
+      requestIdleCallback(runBatch, { timeout: 50 });
     } else {
       setTimeout(runBatch, 8);
     }

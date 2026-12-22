@@ -24,7 +24,7 @@ import {
   extractPartialFromAdjustments,
   importPresetsFromFile,
 } from '../features/presets/presetIO';
-import { presetThumbnailQueue } from '../features/presets/thumbnailQueue';
+import { presetThumbnailQueue, type PresetPreviewMode } from '../features/presets/thumbnailQueue';
 import type { PresetDefinition } from '../engine/core/types';
 import { parseCubeLut } from '../utils/lutParser';
 import { useStudioStore } from '../stores/studioStore';
@@ -32,26 +32,41 @@ import { SliderControl } from './SliderControl';
 
 const PresetTile: React.FC<{
   preset: PresetDefinition;
+  collectionBadge: string;
   isActive: boolean;
   isFav: boolean;
+  previewMode: PresetPreviewMode;
+  refReady: boolean;
   hasPhoto: boolean;
   sourceKey: string;
   onApply: () => void;
   onFav: () => void;
   customActions?: React.ReactNode;
-}> = ({ preset, isActive, isFav, hasPhoto, sourceKey, onApply, onFav, customActions }) => {
+}> = ({
+  preset,
+  collectionBadge,
+  isActive,
+  isFav,
+  previewMode,
+  refReady,
+  hasPhoto,
+  sourceKey,
+  onApply,
+  onFav,
+  customActions,
+}) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const [thumbEntry, setThumbEntry] = useState<{ key: string; url: string } | null>(null);
-  const cacheKey = `${sourceKey}::${preset.id}`;
-  const thumb =
-    hasPhoto
-      ? presetThumbnailQueue.getCached(preset.id) ??
-        (thumbEntry?.key === cacheKey ? thumbEntry.url : null)
-      : null;
+  const canRender = previewMode === 'reference' ? refReady : hasPhoto;
+  const cacheKey = `${previewMode}::${previewMode === 'reference' ? 'ref' : sourceKey}::${preset.id}`;
+  const thumb = canRender
+    ? presetThumbnailQueue.getCached(previewMode, preset.id) ??
+      (thumbEntry?.key === cacheKey ? thumbEntry.url : null)
+    : null;
 
   useEffect(() => {
-    if (!hasPhoto) return;
-    if (presetThumbnailQueue.getCached(preset.id)) return;
+    if (!canRender) return;
+    if (presetThumbnailQueue.getCached(previewMode, preset.id)) return;
     const el = ref.current;
     if (!el) return;
 
@@ -60,19 +75,19 @@ const PresetTile: React.FC<{
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           observer.disconnect();
-          presetThumbnailQueue.request(preset, (url) => {
+          presetThumbnailQueue.request(previewMode, preset, (url) => {
             if (!cancelled) setThumbEntry({ key: cacheKey, url });
           });
         }
       },
-      { rootMargin: '120px' },
+      { rootMargin: '160px' },
     );
     observer.observe(el);
     return () => {
       cancelled = true;
       observer.disconnect();
     };
-  }, [preset, hasPhoto, cacheKey]);
+  }, [preset, previewMode, canRender, cacheKey]);
 
   return (
     <div
@@ -93,15 +108,18 @@ const PresetTile: React.FC<{
           {thumb ? (
             <img
               src={thumb}
-              alt={`${preset.name} live preview`}
+              alt={`${preset.name} preset preview`}
               className="h-full w-full object-cover"
               draggable={false}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center px-1 text-center text-[9px] text-[var(--text-muted)]">
-              {hasPhoto ? 'Rendering…' : 'Upload photo'}
+              {canRender ? 'Rendering…' : 'Loading…'}
             </div>
           )}
+          <span className="pointer-events-none absolute left-1 top-1 rounded bg-black/60 px-1 py-0.25 text-[8px] font-semibold tracking-wider text-white/90 opacity-0 transition group-hover:opacity-100">
+            {collectionBadge}
+          </span>
         </div>
         <div className="flex items-center justify-between gap-1 px-1.5 py-1">
           <span className="truncate text-[10.5px] font-medium text-[var(--text-primary)]">
@@ -140,6 +158,7 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
   const [search, setSearch] = useState('');
   const [saveName, setSaveName] = useState('');
   const [showSaveBox, setShowSaveBox] = useState(false);
+  const [refReady, setRefReady] = useState(() => presetThumbnailQueue.isReferenceReady());
 
   const importPresetRef = useRef<HTMLInputElement | null>(null);
   const importLutRef = useRef<HTMLInputElement | null>(null);
@@ -151,6 +170,8 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
   const favouritePresetIds = useStudioStore((s) => s.favouritePresetIds);
   const recentPresetIds = useStudioStore((s) => s.recentPresetIds);
   const luts = useStudioStore((s) => s.luts);
+  const presetPreviewMode = useStudioStore((s) => s.presetPreviewMode);
+  const setPresetPreviewMode = useStudioStore((s) => s.setPresetPreviewMode);
 
   const applyPreset = useStudioStore((s) => s.applyPreset);
   const setPresetIntensity = useStudioStore((s) => s.setPresetIntensity);
@@ -166,10 +187,23 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
   const pushToast = useStudioStore((s) => s.pushToast);
 
   useEffect(() => {
+    let active = true;
+    void presetThumbnailQueue.loadReferenceSource().then((ok) => {
+      if (active && ok) setRefReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (activePhoto) {
-      presetThumbnailQueue.setSource(activePhoto.id, activePhoto.previewData);
+      presetThumbnailQueue.setPhotoSource(activePhoto.id, activePhoto.previewData);
     }
   }, [activePhoto]);
+
+  const effectivePreviewMode: PresetPreviewMode =
+    presetPreviewMode === 'photo' && activePhoto ? 'photo' : 'reference';
 
   const activePresetObj = findPresetById(activePhoto?.activePresetId, customPresets);
 
@@ -402,8 +436,43 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
         </div>
       ) : (
         <>
-          {/* Search + Category + Custom Actions */}
+          {/* Search + Preview Source Toggle + Category + Custom Actions */}
           <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] p-2.5">
+            <div
+              className="grid grid-cols-2 gap-1 rounded-md bg-[var(--bg-root)] p-0.5 text-[10px]"
+              role="group"
+              aria-label="Preset thumbnail preview source"
+            >
+              <button
+                type="button"
+                onClick={() => setPresetPreviewMode('reference')}
+                className={`rounded py-1 font-medium transition ${
+                  effectivePreviewMode === 'reference'
+                    ? 'bg-[var(--accent)] text-white shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+                title="Show all 326 presets applied to the built-in reference photo"
+              >
+                Ref Preview
+              </button>
+              <button
+                type="button"
+                disabled={!activePhoto}
+                onClick={() => setPresetPreviewMode('photo')}
+                className={`rounded py-1 font-medium transition disabled:opacity-40 ${
+                  effectivePreviewMode === 'photo'
+                    ? 'bg-[var(--accent)] text-white shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+                title={
+                  activePhoto
+                    ? 'Preview presets on your uploaded photograph'
+                    : 'Upload a photograph first to preview presets on your photo'
+                }
+              >
+                My Photo
+              </button>
+            </div>
             <div className="relative">
               <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
@@ -449,6 +518,25 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
                     </option>
                   ))}
                 </select>
+                <div className="flex items-center justify-between text-[9.5px] text-[var(--text-muted)]">
+                  <span>
+                    Showing <strong className="text-[var(--text-secondary)]">{filteredPresets.length}</strong>{' '}
+                    preset{filteredPresets.length === 1 ? '' : 's'}
+                  </span>
+                  {(collection !== 'All' || category !== 'All' || search.trim() !== '') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCollection('All');
+                        setCategory('All');
+                        setSearch('');
+                      }}
+                      className="font-medium text-[var(--accent)] hover:underline"
+                    >
+                      Clear filter
+                    </button>
+                  )}
+                </div>
               </>
             )}
 
@@ -523,8 +611,13 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
                   <PresetTile
                     key={preset.id}
                     preset={preset}
+                    collectionBadge={
+                      preset.isCustom ? 'USR' : String(getPresetCollectionCode(preset))
+                    }
                     isActive={activePhoto?.activePresetId === preset.id}
                     isFav={favouritePresetIds.includes(preset.id)}
+                    previewMode={effectivePreviewMode}
+                    refReady={refReady}
                     hasPhoto={Boolean(activePhoto)}
                     sourceKey={activePhoto?.id ?? ''}
                     onApply={() => {

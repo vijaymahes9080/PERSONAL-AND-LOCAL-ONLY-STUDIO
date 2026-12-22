@@ -16,6 +16,10 @@ test.describe('GitHub Pages Subpath & Offline PWA Verification', () => {
     await page.goto('/PERSONAL-AND-LOCAL-ONLY-STUDIO/');
     await expect(page.getByRole('heading', { name: 'Personal and Local Only Studio' })).toBeVisible();
     await expect(page.getByText(/Presets \(3\d\d\)/)).toBeVisible();
+    // Verify default built-in reference preset preview renders before any upload
+    const refThumb = page.locator('aside img').first();
+    await expect(refThumb).toBeVisible({ timeout: 10000 });
+    expect(await refThumb.getAttribute('src')).toMatch(/^data:image\//);
     expect(failed404s).toEqual([]);
 
     // Wait for Service Worker registration & precache

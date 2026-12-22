@@ -52,6 +52,7 @@ export const EditorCanvas: React.FC = () => {
   const importProgress = useStudioStore((s) => s.importProgress);
 
   const importFiles = useStudioStore((s) => s.importFiles);
+  const loadSampleReferencePhoto = useStudioStore((s) => s.loadSampleReferencePhoto);
   const cancelImport = useStudioStore((s) => s.cancelImport);
   const setSplitPosition = useStudioStore((s) => s.setSplitPosition);
   const setHoldingOriginal = useStudioStore((s) => s.setHoldingOriginal);
@@ -403,6 +404,14 @@ export const EditorCanvas: React.FC = () => {
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <FolderOpen className="h-4 w-4" /> Open Folder
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadSampleReferencePhoto()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-4 text-[12px] font-medium text-[var(--accent)] hover:opacity-90"
+                title="Load the built-in local reference photo to preview presets full-screen"
+              >
+                Try Sample Photo
               </button>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-[var(--text-muted)]">

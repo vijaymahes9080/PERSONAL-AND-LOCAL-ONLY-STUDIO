@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,svg,png,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,svg,png,jpg,woff2}'],
           globIgnores: ['**/*.wasm', '**/models/**'],
           cleanupOutdatedCaches: true,
           clientsClaim: true,

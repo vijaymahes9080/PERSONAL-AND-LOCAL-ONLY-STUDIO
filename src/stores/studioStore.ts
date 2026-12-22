@@ -22,7 +22,7 @@ import type {
 } from '../engine/core/types';
 import { decodeFullResolution, importPhotoFile } from '../codecs/decoder';
 import { findPresetById } from '../features/presets';
-import { presetThumbnailQueue } from '../features/presets/thumbnailQueue';
+import { presetThumbnailQueue, type PresetPreviewMode } from '../features/presets/thumbnailQueue';
 import type { LoadedAiSession } from '../ai/onnxRuntime';
 
 const MAX_HISTORY = 50;
@@ -49,6 +49,7 @@ export interface StudioState {
   favouritePresetIds: string[];
   recentPresetIds: string[];
   luts: ParsedLut[];
+  presetPreviewMode: PresetPreviewMode;
 
   // Clipboard for copy/paste adjustments
   copiedAdjustments: {
@@ -102,6 +103,7 @@ export interface StudioState {
 
   // Photo import & selection
   importFiles: (files: File[]) => Promise<void>;
+  loadSampleReferencePhoto: () => Promise<void>;
   cancelImport: () => void;
   selectPhoto: (id: string) => void;
   toggleSelectPhoto: (id: string, multi?: boolean) => void;
@@ -124,6 +126,7 @@ export interface StudioState {
   resetSelectedPhotos: () => void;
 
   // Presets & LUTs
+  setPresetPreviewMode: (mode: PresetPreviewMode) => void;
   applyPreset: (presetId: string, intensity?: number) => void;
   setPresetIntensity: (intensity: number) => void;
   applyPresetToSelected: (presetId: string, intensity?: number) => void;
@@ -230,6 +233,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   favouritePresetIds: [],
   recentPresetIds: [],
   luts: [],
+  presetPreviewMode: 'reference',
   copiedAdjustments: null,
   theme: 'dark',
   compareMode: 'edited',
@@ -376,6 +380,25 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     }
   },
 
+  loadSampleReferencePhoto: async () => {
+    try {
+      const res = await fetch('./assets/preset-reference.jpg');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const file = new File([blob], 'studio-reference-sample.jpg', {
+        type: blob.type || 'image/jpeg',
+      });
+      await get().importFiles([file]);
+    } catch (err) {
+      get().pushToast(
+        err instanceof Error ? `Could not load sample photo: ${err.message}` : 'Could not load sample photo.',
+        'error',
+      );
+    }
+  },
+
+  setPresetPreviewMode: (presetPreviewMode) => set({ presetPreviewMode }),
+
   cancelImport: () => {
     get().importAbort?.abort();
     set({ importing: false, importProgress: null, importAbort: null });
@@ -425,7 +448,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const selectedPhotoIds = s.selectedPhotoIds.filter((x) => x !== id);
       const activePhotoId =
         s.activePhotoId === id ? photos[0]?.id ?? null : s.activePhotoId;
-      if (!activePhotoId) presetThumbnailQueue.clear();
+      if (!activePhotoId) presetThumbnailQueue.clearPhotoSource();
       return {
         photos,
         activePhotoId,
@@ -875,7 +898,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     for (const p of s.photos) {
       if (p.thumbnailUrl) URL.revokeObjectURL(p.thumbnailUrl);
     }
-    presetThumbnailQueue.clear();
+    presetThumbnailQueue.clearPhotoSource();
     if (s.aiSession) {
       try {
         await s.aiSession.dispose();
