@@ -1,0 +1,13 @@
+# Known Limitations
+
+1. **AVIF Encoding Availability**: Native browser AVIF export (`canvas.toBlob('image/avif')`) depends on the user's browser/OS build. When unavailable (verified by inspecting real `ftypavif` magic bytes), the UI marks AVIF as unsupported and prevents silent PNG fallback.
+2. **Camera RAW Coverage**: `@wasmedia/wlibraw` supports many standard DNG/CR2/CR3/NEF/ARW/RAF/ORF/RW2/PEF/SRW files, but newer proprietary compressed RAW variants or vendor-specific colour profiles may fail to decode or render with slight tonal differences vs. manufacturer software.
+3. **TIFF Output Compression**: `utif2.encodeImage` outputs uncompressed 32-bit RGBA TIFFs, resulting in larger file sizes than LZW/ZIP-compressed TIFFs.
+4. **GIF Export Palette & Animation**: Animated GIF imports process the **first frame only**. Static GIF89a export uses a fixed 256-entry perceptual palette (6×7×6 + greys) with LZW compression rather than adaptive median-cut dithering, which may band subtle photographic gradients.
+5. **Non-JPEG EXIF Preservation**: Metadata preservation and GPS-only stripping work deterministically on JPEG-to-JPEG exports via `piexifjs`. Browser encoders for PNG/WebP/AVIF strip source EXIF metadata.
+6. **Single-Threaded WASM on GitHub Pages**: Because GitHub Pages does not serve `COOP`/`COEP` headers, WASM decoders and `onnxruntime-web` run single-threaded (`numThreads = 1`). Very large RAW/neural jobs run slower than native multi-threaded desktop editors.
+7. **Bundled Neural AI Weights**: No third-party CDN model binaries are auto-downloaded or hardcoded. Local neural enhancement requires selecting a verified local `.onnx` file matching the `float32 [1, 3, H, W]` `[0..1]` contract (or hosting verified assets under `public/models/`).
+8. **Session-Only Memory**: Refreshing the browser tab discards unexported edits, loaded photos, and custom presets unless exported as JSON first.
+9. **WebGL2 vs. CPU Masking Path**: Global edits run on WebGL2 GPU shaders. When per-mask selective adjustments or 1D `.cube` LUTs are active, rendering automatically routes to the exact Float32 CPU pipeline for mathematical fidelity, which is slower on large preview dimensions.
+10. **Python Companion Mixed Content**: Calling `http://127.0.0.1:8765` from an `https://` GitHub Pages origin is blocked by some browsers (Safari/Firefox) or requires Private Network Access consent (Chromium).
+11. **Live GitHub Pages Deployment Verification**: `gh` CLI is not installed in this environment; enabling Settings → Pages → GitHub Actions on the remote repository remains a one-time manual step unless already configured.
