@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg-root: #0b0c0f;
+  --bg-surface: #12141a;
+  --bg-panel: #161820;
+  --bg-elevated: #1e212b;
+  --bg-hover: #252936;
+  --border-subtle: #262a36;
+  --border-strong: #373d4e;
+  --text-primary: #eceef4;
+  --text-secondary: #a4abba;
+  --text-muted: #767f92;
+  --accent: #6d8bff;
+  --accent-hover: #839dff;
+  --accent-soft: rgba(109, 139, 255, 0.16);
+  --accent-violet: #9a7bff;
+  --danger: #f06565;
+  --success: #45c48c;
+  --warning: #e5ad4a;
+  --canvas-bg: #1a1b20;
+  --focus-ring: #8fa6ff;
+}
+
+[data-theme="light"] {
+  --bg-root: #eceef2;
+  --bg-surface: #f7f8fa;
+  --bg-panel: #ffffff;
+  --bg-elevated: #eef0f4;
+  --bg-hover: #e3e6ed;
+  --border-subtle: #d6dae3;
+  --border-strong: #b9c0ce;
+  --text-primary: #141720;
+  --text-secondary: #464e61;
+  --text-muted: #667085;
+  --accent: #3d5be0;
+  --accent-hover: #2f4bc7;
+  --accent-soft: rgba(61, 91, 224, 0.12);
+  --accent-violet: #724ee0;
+  --danger: #c93737;
+  --success: #168757;
+  --warning: #a8710f;
+  --canvas-bg: #dcdfe6;
+  --focus-ring: #3d5be0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-root);
+  color: var(--text-primary);
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accessible high-contrast focus indicator (WCAG 2.2 AA) */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Compact precision studio scrollbars */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Custom precision range input */
+input[type='range'].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  cursor: pointer;
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 0.1s ease;
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+}
+
+input[type='range'].studio-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+@media (pointer: coarse) {
+  input[type='range'].studio-slider {
+    height: 6px;
+  }
+  input[type='range'].studio-slider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+  input[type='range'].studio-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.checker-bg {
+  background-image:
+    linear-gradient(45deg, #2b2e38 25%, transparent 25%),
+    linear-gradient(-45deg, #2b2e38 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2b2e38 75%),
+    linear-gradient(-45deg, transparent 75%, #2b2e38 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+  background-color: #1f222a;
+}
+
+[data-theme='light'] .checker-bg {
+  background-image:
+    linear-gradient(45deg, #cfd4df 25%, transparent 25%),
+    linear-gradient(-45deg, #cfd4df 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #cfd4df 75%),
+    linear-gradient(-45deg, transparent 75%, #cfd4df 75%);
+  background-color: #e9ecf2;
+}
