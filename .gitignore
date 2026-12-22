@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dev-dist/
+dist-pages/
+playwright-report/
+test-results/
+coverage/
+*.local
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db
