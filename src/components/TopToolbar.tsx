@@ -9,6 +9,7 @@ import {
   Redo2,
   RotateCcw,
   Settings,
+  Sparkles,
   SplitSquareHorizontal,
   Sun,
   Trash2,
@@ -40,11 +41,15 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
   const zoom = useStudioStore((s) => s.zoom);
   const theme = useStudioStore((s) => s.theme);
   const offlineReady = useStudioStore((s) => s.offlineReady);
+  const hasAiPlan = useStudioStore((s) =>
+    Boolean(s.activePhotoId && s.aiPlansByPhotoId[s.activePhotoId]),
+  );
 
   const importFiles = useStudioStore((s) => s.importFiles);
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
   const resetActivePhoto = useStudioStore((s) => s.resetActivePhoto);
+  const runAiProEdit = useStudioStore((s) => s.runAiProEdit);
   const setCompareMode = useStudioStore((s) => s.setCompareMode);
   const setZoom = useStudioStore((s) => s.setZoom);
   const resetView = useStudioStore((s) => s.resetView);
@@ -160,6 +165,24 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span className="hidden xl:inline">Reset</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => runAiProEdit()}
+          disabled={!activePhoto}
+          className="ai-pill-btn relative inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold tracking-tight disabled:opacity-40"
+          title="AI Pro Edit — local smart analysis (heuristic, not neural AI) · Shift+A"
+          aria-label="AI Pro Edit"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>AI Pro</span>
+          {hasAiPlan && (
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-emerald-300 ring-1 ring-white/40"
+              aria-hidden="true"
+            />
+          )}
         </button>
 
         <div className="mx-1 hidden h-5 w-px bg-[var(--border-subtle)] sm:block" />
