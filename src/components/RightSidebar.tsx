@@ -3,21 +3,14 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
-  Cpu,
   Eye,
   EyeOff,
   Pipette,
   Plus,
   RotateCcw,
-  Sparkles,
   Trash2,
-  Wand2,
 } from 'lucide-react';
-import {
-  computeAutoColorAndLight,
-  computeAutoEnhanceAndDenoise,
-  computeAutoWhiteBalance,
-} from '../features/enhancement/autoEnhance';
+import { computeAutoWhiteBalance } from '../features/enhancement/autoEnhance';
 import { formatExposureTime } from '../codecs/exif';
 import {
   computeCenteredCrop,
@@ -27,6 +20,7 @@ import {
 import { createNeutralHsl } from '../engine/core/defaults';
 import { HSL_CHANNELS, type CropAspectRatio, type HslChannel, type SelectiveMask } from '../engine/core/types';
 import { useStudioStore } from '../stores/studioStore';
+import { AiAssistantPanel } from './AiAssistantPanel';
 import { ColorWheelControl } from './ColorWheelControl';
 import { CurveEditor } from './CurveEditor';
 import { HistogramPanel } from './HistogramPanel';
@@ -111,9 +105,6 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
     exif: false,
   });
   const [hslChannel, setHslChannel] = useState<HslChannel>('red');
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiProgress, setAiProgress] = useState(0);
-  const [aiBlend, setAiBlend] = useState(85);
 
   const photos = useStudioStore((s) => s.photos);
   const activePhotoId = useStudioStore((s) => s.activePhotoId);
@@ -122,7 +113,6 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
   const activeMaskId = useStudioStore((s) => s.activeMaskId);
   const showMaskOverlay = useStudioStore((s) => s.showMaskOverlay);
   const brushSettings = useStudioStore((s) => s.brushSettings);
-  const aiSession = useStudioStore((s) => s.aiSession);
 
   const updateAdjustments = useStudioStore((s) => s.updateAdjustments);
   const commitHistorySnapshot = useStudioStore((s) => s.commitHistorySnapshot);
@@ -135,8 +125,6 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
   const setActiveMaskId = useStudioStore((s) => s.setActiveMaskId);
   const setShowMaskOverlay = useStudioStore((s) => s.setShowMaskOverlay);
   const setBrushSettings = useStudioStore((s) => s.setBrushSettings);
-  const replacePhotoPreview = useStudioStore((s) => s.replacePhotoPreview);
-  const setSettingsOpen = useStudioStore((s) => s.setSettingsOpen);
   const pushToast = useStudioStore((s) => s.pushToast);
 
   const toggle = (key: string) => setOpenSec((s) => ({ ...s, [key]: !s[key] }));
@@ -155,31 +143,6 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
   const adj = photo.adjustments;
   const activeMask = photo.masks.find((m) => m.id === activeMaskId) ?? null;
 
-  const handleRunNeuralAi = async () => {
-    if (!aiSession) {
-      setSettingsOpen(true);
-      pushToast('Load a verified local .onnx model in Settings → AI Models first.', 'info');
-      return;
-    }
-    setAiBusy(true);
-    setAiProgress(0);
-    try {
-      const enhanced = await aiSession.runTiled(photo.previewData, {
-        blend: aiBlend / 100,
-        onProgress: (pct) => setAiProgress(pct),
-      });
-      replacePhotoPreview(photo.id, enhanced);
-      pushToast(
-        `Applied local neural model (${aiSession.provider.toUpperCase()}) with tiled blending.`,
-        'success',
-      );
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Local neural inference failed.', 'error');
-    } finally {
-      setAiBusy(false);
-    }
-  };
-
   return (
     <aside className="flex h-full w-full flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-[296px] lg:shrink-0">
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5 lg:hidden">
@@ -196,64 +159,9 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
       <HistogramPanel />
 
       <div className="studio-scroll flex-1 overflow-y-auto">
-        {/* AUTO ENHANCEMENT (Clearly Distinguishing Algorithmic vs Neural AI!) */}
-        <Section title="Auto Enhancement" open={Boolean(openSec.auto)} onToggle={() => toggle('auto')}>
-          <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-            Algorithmic (Deterministic Pixel Math)
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                const { next, analysis } = computeAutoColorAndLight(photo.previewData, adj);
-                updateAdjustments(() => next, { recordHistory: true, label: 'Auto Colour & Light' });
-                pushToast(`Auto balanced: ${analysis.summary.join(', ')}.`, 'success');
-              }}
-              className="inline-flex h-8 items-center justify-center gap-1 rounded-md bg-[var(--bg-elevated)] px-2 text-[10.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-            >
-              <Wand2 className="h-3.5 w-3.5 text-[var(--accent)]" /> Auto Tone
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const { next, analysis } = computeAutoEnhanceAndDenoise(photo.previewData, adj);
-                updateAdjustments(() => next, { recordHistory: true, label: 'Auto Enhance & Denoise' });
-                pushToast(
-                  `Low-light & denoise applied (est. noise ${(analysis.estimatedNoiseSigma * 100).toFixed(1)}%).`,
-                  'success',
-                );
-              }}
-              className="inline-flex h-8 items-center justify-center gap-1 rounded-md bg-[var(--bg-elevated)] px-2 text-[10.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[var(--accent-violet)]" /> Denoise
-            </button>
-          </div>
-
-          <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
-            <div className="mb-1 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-              <span>Neural AI (Local ONNX)</span>
-              <span className={aiSession ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'}>
-                {aiSession ? aiSession.provider.toUpperCase() : 'No model'}
-              </span>
-            </div>
-            {aiSession && (
-              <SliderControl label="AI Blend" value={aiBlend} min={0} max={100} defaultValue={85} unit="%" onChange={setAiBlend} />
-            )}
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                disabled={aiBusy}
-                onClick={() => void handleRunNeuralAi()}
-                className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-root)] px-2 text-[10.5px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)] disabled:opacity-50"
-              >
-                <Cpu className="h-3.5 w-3.5 text-[var(--accent)]" />
-                {aiBusy ? `Running ${aiProgress}%` : aiSession ? 'Run Local Model' : 'Load .onnx Model'}
-              </button>
-            </div>
-            <p className="mt-1 text-[9.5px] leading-snug text-[var(--text-muted)]">
-              Algorithmic adjustments are NOT neural AI. Local ONNX models run via WebGPU or single-thread WASM.
-            </p>
-          </div>
+        {/* AI STUDIO ASSISTANT (Local Smart Analysis + Optional Local ONNX) */}
+        <Section title="AI Studio Assistant" open={Boolean(openSec.auto)} onToggle={() => toggle('auto')} badge="Local">
+          <AiAssistantPanel photo={photo} />
         </Section>
 
         {/* LIGHT & TONE */}
