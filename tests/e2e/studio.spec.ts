@@ -209,6 +209,13 @@ test.describe('Personal and Local Only Studio — End-to-End Workflows', () => {
     await page.getByRole('button', { name: 'Auto Tone' }).click();
     await expect(page.getByText(/Auto balanced/i)).toBeVisible();
 
+    // 19b. AI Pro Edit pill & AI Studio Assistant card + style switching + Undo
+    await page.getByRole('button', { name: 'AI Pro Edit' }).click();
+    await expect(page.getByText(/Match \d+%/i)).toBeVisible();
+    await page.getByRole('button', { name: /Cinematic/i }).click();
+    await expect(page.getByText(/Cinematic recipe/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+
     // 20. Clear Session releases images
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Clear session' }).click();

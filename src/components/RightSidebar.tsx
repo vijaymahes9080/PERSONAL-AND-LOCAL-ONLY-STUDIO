@@ -125,7 +125,6 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
   const setActiveMaskId = useStudioStore((s) => s.setActiveMaskId);
   const setShowMaskOverlay = useStudioStore((s) => s.setShowMaskOverlay);
   const setBrushSettings = useStudioStore((s) => s.setBrushSettings);
-  const pushToast = useStudioStore((s) => s.pushToast);
 
   const toggle = (key: string) => setOpenSec((s) => ({ ...s, [key]: !s[key] }));
 

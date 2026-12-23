@@ -197,11 +197,17 @@ export function analyzeSceneFeatures(img: PixelBuffer): SceneFeatures {
 
   // Focus-trimmed heuristic scene scoring
   const scores: Record<SceneType, number> = {
-    monochrome: monochromeScore > 0.86 ? clamp((monochromeScore - 0.78) * 4.5, 0, 0.99) : 0.05,
-    'night-low-light':
-      base.isLowLight
-        ? clamp(0.62 + (0.28 - base.p50Luma) * 1.4 + (base.estimatedNoiseSigma > 0.02 ? 0.12 : 0), 0, 0.98)
-        : 0.1,
+    monochrome:
+      !base.isLowLight && monochromeScore > 0.86
+        ? clamp((monochromeScore - 0.78) * 4.5, 0, 0.99)
+        : 0.05,
+    'night-low-light': base.isLowLight
+      ? clamp(
+          0.62 + (0.28 - base.p50Luma) * 1.4 + (base.estimatedNoiseSigma > 0.02 ? 0.12 : 0),
+          0,
+          0.98,
+        )
+      : 0.1,
     'bright-high-key':
       base.p50Luma > 0.68 && base.meanLuma > 0.66
         ? clamp(0.6 + (base.p50Luma - 0.66) * 1.2, 0, 0.96)
@@ -223,12 +229,12 @@ export function analyzeSceneFeatures(img: PixelBuffer): SceneFeatures {
 
   let scene: SceneType = 'general';
   let bestScore = scores.general;
-  (Object.keys(scores) as SceneType[]).forEach((key) => {
+  for (const key of Object.keys(scores) as SceneType[]) {
     if (key !== 'general' && scores[key] > bestScore) {
       bestScore = scores[key];
       scene = key;
     }
-  });
+  }
 
   const issues: SceneIssue[] = [];
   if (base.isLowLight) issues.push({ id: 'low-light', label: 'Underexposed', tone: 'warning' });
