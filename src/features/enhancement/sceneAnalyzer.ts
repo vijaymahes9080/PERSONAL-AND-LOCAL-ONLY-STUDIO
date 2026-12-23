@@ -217,7 +217,7 @@ export function analyzeSceneFeatures(img: PixelBuffer): SceneFeatures {
         ? clamp(0.54 + warmRatio * 0.75 + Math.abs(base.colourCastRB) * 0.22, 0, 0.96)
         : 0.1,
     portrait:
-      skinPixelRatio > 0.12 && monochromeScore < 0.78
+      skinPixelRatio > 0.14 && skyPixelRatio < 0.25 && monochromeScore < 0.78
         ? clamp(0.54 + skinPixelRatio * 1.05 + (centerLuma >= edgeLuma - 0.05 ? 0.06 : 0), 0, 0.96)
         : 0.12,
     landscape:

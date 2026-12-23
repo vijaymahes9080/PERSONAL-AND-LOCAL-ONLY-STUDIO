@@ -94,7 +94,7 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
   const [openSec, setOpenSec] = useState<Record<string, boolean>>({
     auto: true,
     light: true,
-    colour: true,
+    colour: false,
     curves: false,
     hsl: false,
     grading: false,
@@ -158,8 +158,8 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
       <HistogramPanel />
 
       <div className="studio-scroll flex-1 overflow-y-auto">
-        {/* AI STUDIO ASSISTANT (Local Smart Analysis + Optional Local ONNX) */}
-        <Section title="AI Studio Assistant" open={Boolean(openSec.auto)} onToggle={() => toggle('auto')} badge="Local">
+        {/* AI AUTO EDIT */}
+        <Section title="AI Auto Edit" open={Boolean(openSec.auto)} onToggle={() => toggle('auto')}>
           <AiAssistantPanel photo={photo} />
         </Section>
 

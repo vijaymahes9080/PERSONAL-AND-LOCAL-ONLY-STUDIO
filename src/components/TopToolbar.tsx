@@ -87,36 +87,29 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
 
       {/* Brand + Open Controls */}
       <div className="flex min-w-0 items-center gap-2">
-        <div className="flex items-center gap-2.5 pr-1">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#5b7bff] to-[#8358ff] text-white shadow-[0_4px_14px_var(--ai-glow)] ring-1 ring-white/20">
+        <div className="flex items-center gap-2 pr-1">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#5b7bff] to-[#8358ff] text-white shadow-[0_4px_14px_var(--ai-glow)]">
             <Camera className="h-4 w-4" />
           </div>
-          <div className="hidden min-w-0 flex-col leading-tight sm:flex">
-            <span className="truncate text-[12.5px] font-semibold tracking-tight text-[var(--text-primary)]">
-              Personal and Local Only Studio
-            </span>
-            <span className="text-[9.5px] font-medium text-[var(--text-muted)]">
-              Pro Max · Zero uploads · Offline PWA
-            </span>
-          </div>
+          <span className="hidden truncate text-[13px] font-semibold tracking-tight text-[var(--text-primary)] md:inline">
+            Local Studio
+          </span>
         </div>
-
-        <div className="mx-1 hidden h-5 w-px bg-[var(--border-subtle)] md:block" />
 
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => singleRef.current?.click()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--bg-elevated)] px-2.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             title="Open local photograph (Ctrl+O)"
           >
             <ImagePlus className="h-3.5 w-3.5 text-[var(--accent)]" />
-            <span className="hidden md:inline">Open</span>
+            <span className="hidden sm:inline">Open</span>
           </button>
           <button
             type="button"
             onClick={() => multiRef.current?.click()}
-            className="hidden h-8 items-center gap-1 rounded-md px-2 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] lg:inline-flex"
+            className="hidden h-8 items-center gap-1 rounded-lg px-2 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] xl:inline-flex"
             title="Open multiple photographs"
           >
             Multi
@@ -124,7 +117,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
           <button
             type="button"
             onClick={() => folderRef.current?.click()}
-            className="hidden h-8 items-center gap-1 rounded-md px-2 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] lg:inline-flex"
+            className="hidden h-8 items-center gap-1 rounded-lg px-2 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] xl:inline-flex"
             title="Open entire folder"
           >
             <FolderOpen className="h-3.5 w-3.5" />
@@ -171,12 +164,12 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
           type="button"
           onClick={() => runAiProEdit()}
           disabled={!activePhoto}
-          className="ai-pill-btn relative inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold tracking-tight disabled:opacity-40"
-          title="AI Pro Edit — local smart analysis (heuristic, not neural AI) · Shift+A"
+          className="ai-pill-btn relative inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold disabled:opacity-40"
+          title="AI Auto Edit — analyze & enhance locally (Shift+A)"
           aria-label="AI Pro Edit"
         >
           <Sparkles className="h-3.5 w-3.5" />
-          <span>AI Pro</span>
+          <span>AI Auto</span>
           {hasAiPlan && (
             <span
               className="h-1.5 w-1.5 rounded-full bg-emerald-300 ring-1 ring-white/40"
@@ -215,7 +208,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
         </div>
 
         {/* Zoom controls */}
-        <div className="hidden items-center gap-0.5 md:flex">
+        <div className="hidden items-center gap-0.5 xl:flex">
           <button
             type="button"
             onClick={() => setZoom((zoom || 1) * 0.8)}
