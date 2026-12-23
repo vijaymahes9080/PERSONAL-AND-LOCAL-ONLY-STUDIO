@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { applyPresetWithIntensity, syncAdjustmentSections } from '../engine/core/blend';
+import { applyPresetWithIntensity, blendAdjustments, syncAdjustmentSections } from '../engine/core/blend';
 import {
   cloneAdjustments,
   cloneMasks,
@@ -24,6 +24,20 @@ import { decodeFullResolution, importPhotoFile } from '../codecs/decoder';
 import { findPresetById } from '../features/presets';
 import { presetThumbnailQueue, type PresetPreviewMode } from '../features/presets/thumbnailQueue';
 import type { LoadedAiSession } from '../ai/onnxRuntime';
+import {
+  generateAiProEditPlan,
+  getAiStyleMeta,
+  type AiProEditPlan,
+  type AiStyleId,
+} from '../features/enhancement/aiProEditor';
+
+export interface PhotoAiPlanState {
+  plan: AiProEditPlan;
+  baseAdjustments: AdjustmentParams;
+  intensity: number; // 0..100
+  style: AiStyleId;
+  modified: boolean;
+}
 
 const MAX_HISTORY = 50;
 
@@ -86,6 +100,8 @@ export interface StudioState {
 
   // Optional local AI session & companion opt-in
   aiSession: LoadedAiSession | null;
+  aiPlansByPhotoId: Record<string, PhotoAiPlanState>;
+  aiBatchProgress: { current: number; total: number } | null;
   companionEnabled: boolean;
   companionUrl: string;
 
@@ -176,6 +192,10 @@ export interface StudioState {
 
   // AI & Companion
   setAiSession: (session: LoadedAiSession | null) => void;
+  runAiProEdit: (style?: AiStyleId) => void;
+  setAiProStyle: (style: AiStyleId) => void;
+  setAiProIntensity: (intensity: number) => void;
+  applyAiProEditToSelected: (style?: AiStyleId) => Promise<void>;
   setCompanionConfig: (enabled: boolean, url?: string) => void;
 
   // Privacy session wipe
@@ -258,6 +278,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   updateAvailable: false,
   toasts: [],
   aiSession: null,
+  aiPlansByPhotoId: {},
+  aiBatchProgress: null,
   companionEnabled: false,
   companionUrl: 'http://127.0.0.1:8765',
   exportSettings: structuredClone(DEFAULT_EXPORT_SETTINGS),
@@ -449,11 +471,14 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const activePhotoId =
         s.activePhotoId === id ? photos[0]?.id ?? null : s.activePhotoId;
       if (!activePhotoId) presetThumbnailQueue.clearPhotoSource();
+      const nextAiPlans = { ...s.aiPlansByPhotoId };
+      delete nextAiPlans[id];
       return {
         photos,
         activePhotoId,
         selectedPhotoIds: selectedPhotoIds.length ? selectedPhotoIds : activePhotoId ? [activePhotoId] : [],
         histogram: activePhotoId ? s.histogram : null,
+        aiPlansByPhotoId: nextAiPlans,
       };
     }),
 
@@ -479,6 +504,16 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           edited: !isEqualToBaseline(nextAdj) || p.masks.length > 0,
         };
       });
+      const existingPlan = s.activePhotoId ? s.aiPlansByPhotoId[s.activePhotoId] : undefined;
+      if (existingPlan && !existingPlan.modified && s.activePhotoId) {
+        return {
+          photos,
+          aiPlansByPhotoId: {
+            ...s.aiPlansByPhotoId,
+            [s.activePhotoId]: { ...existingPlan, modified: true },
+          },
+        };
+      }
       return { photos };
     }),
 
@@ -496,44 +531,54 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     })),
 
   undo: () =>
-    set((s) => ({
-      photos: s.photos.map((p) => {
-        if (p.id !== s.activePhotoId || p.historyPast.length === 0) return p;
-        const prev = p.historyPast[p.historyPast.length - 1]!;
-        const past = p.historyPast.slice(0, -1);
-        const future = [makeSnapshot(p, prev.label), ...p.historyFuture].slice(0, MAX_HISTORY);
-        return {
-          ...p,
-          adjustments: prev.adjustments,
-          masks: prev.masks,
-          activePresetId: prev.activePresetId,
-          presetIntensity: prev.presetIntensity,
-          historyPast: past,
-          historyFuture: future,
-          edited: !isEqualToBaseline(prev.adjustments) || prev.masks.length > 0,
-        };
-      }),
-    })),
+    set((s) => {
+      const nextAiPlans = { ...s.aiPlansByPhotoId };
+      if (s.activePhotoId) delete nextAiPlans[s.activePhotoId];
+      return {
+        aiPlansByPhotoId: nextAiPlans,
+        photos: s.photos.map((p) => {
+          if (p.id !== s.activePhotoId || p.historyPast.length === 0) return p;
+          const prev = p.historyPast[p.historyPast.length - 1]!;
+          const past = p.historyPast.slice(0, -1);
+          const future = [makeSnapshot(p, prev.label), ...p.historyFuture].slice(0, MAX_HISTORY);
+          return {
+            ...p,
+            adjustments: prev.adjustments,
+            masks: prev.masks,
+            activePresetId: prev.activePresetId,
+            presetIntensity: prev.presetIntensity,
+            historyPast: past,
+            historyFuture: future,
+            edited: !isEqualToBaseline(prev.adjustments) || prev.masks.length > 0,
+          };
+        }),
+      };
+    }),
 
   redo: () =>
-    set((s) => ({
-      photos: s.photos.map((p) => {
-        if (p.id !== s.activePhotoId || p.historyFuture.length === 0) return p;
-        const next = p.historyFuture[0]!;
-        const future = p.historyFuture.slice(1);
-        const past = [...p.historyPast, makeSnapshot(p, next.label)].slice(-MAX_HISTORY);
-        return {
-          ...p,
-          adjustments: next.adjustments,
-          masks: next.masks,
-          activePresetId: next.activePresetId,
-          presetIntensity: next.presetIntensity,
-          historyPast: past,
-          historyFuture: future,
-          edited: !isEqualToBaseline(next.adjustments) || next.masks.length > 0,
-        };
-      }),
-    })),
+    set((s) => {
+      const nextAiPlans = { ...s.aiPlansByPhotoId };
+      if (s.activePhotoId) delete nextAiPlans[s.activePhotoId];
+      return {
+        aiPlansByPhotoId: nextAiPlans,
+        photos: s.photos.map((p) => {
+          if (p.id !== s.activePhotoId || p.historyFuture.length === 0) return p;
+          const next = p.historyFuture[0]!;
+          const future = p.historyFuture.slice(1);
+          const past = [...p.historyPast, makeSnapshot(p, next.label)].slice(-MAX_HISTORY);
+          return {
+            ...p,
+            adjustments: next.adjustments,
+            masks: next.masks,
+            activePresetId: next.activePresetId,
+            presetIntensity: next.presetIntensity,
+            historyPast: past,
+            historyFuture: future,
+            edited: !isEqualToBaseline(next.adjustments) || next.masks.length > 0,
+          };
+        }),
+      };
+    }),
 
   resetSection: (section) => {
     get().updateAdjustments((prev) => resetAdjustmentSection(prev, section), {
@@ -543,61 +588,76 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   resetActivePhoto: () =>
-    set((s) => ({
-      photos: s.photos.map((p) => {
-        if (p.id !== s.activePhotoId) return p;
-        return {
-          ...p,
-          historyPast: [...p.historyPast.slice(-(MAX_HISTORY - 1)), makeSnapshot(p, 'Reset All')],
-          historyFuture: [],
-          adjustments: createDefaultAdjustments(),
-          masks: [],
-          activePresetId: null,
-          presetIntensity: 100,
-          edited: false,
-        };
-      }),
-      activeMaskId: null,
-    })),
+    set((s) => {
+      const nextAiPlans = { ...s.aiPlansByPhotoId };
+      if (s.activePhotoId) delete nextAiPlans[s.activePhotoId];
+      return {
+        aiPlansByPhotoId: nextAiPlans,
+        photos: s.photos.map((p) => {
+          if (p.id !== s.activePhotoId) return p;
+          return {
+            ...p,
+            historyPast: [...p.historyPast.slice(-(MAX_HISTORY - 1)), makeSnapshot(p, 'Reset All')],
+            historyFuture: [],
+            adjustments: createDefaultAdjustments(),
+            masks: [],
+            activePresetId: null,
+            presetIntensity: 100,
+            edited: false,
+          };
+        }),
+        activeMaskId: null,
+      };
+    }),
 
   resetSelectedPhotos: () =>
-    set((s) => ({
-      photos: s.photos.map((p) => {
-        if (!s.selectedPhotoIds.includes(p.id)) return p;
-        return {
-          ...p,
-          historyPast: [...p.historyPast.slice(-(MAX_HISTORY - 1)), makeSnapshot(p, 'Batch Reset')],
-          historyFuture: [],
-          adjustments: createDefaultAdjustments(),
-          masks: [],
-          activePresetId: null,
-          presetIntensity: 100,
-          edited: false,
-        };
-      }),
-    })),
+    set((s) => {
+      const nextAiPlans = { ...s.aiPlansByPhotoId };
+      for (const id of s.selectedPhotoIds) delete nextAiPlans[id];
+      return {
+        aiPlansByPhotoId: nextAiPlans,
+        photos: s.photos.map((p) => {
+          if (!s.selectedPhotoIds.includes(p.id)) return p;
+          return {
+            ...p,
+            historyPast: [...p.historyPast.slice(-(MAX_HISTORY - 1)), makeSnapshot(p, 'Batch Reset')],
+            historyFuture: [],
+            adjustments: createDefaultAdjustments(),
+            masks: [],
+            activePresetId: null,
+            presetIntensity: 100,
+            edited: false,
+          };
+        }),
+      };
+    }),
 
   applyPreset: (presetId, intensity) => {
     const s = get();
     const preset = findPresetById(presetId, s.customPresets);
     if (!preset || !s.activePhotoId) return;
     const effIntensity = intensity ?? preset.defaultIntensity;
-    set((prev) => ({
-      recentPresetIds: [presetId, ...prev.recentPresetIds.filter((id) => id !== presetId)].slice(0, 16),
-      photos: prev.photos.map((p) => {
-        if (p.id !== prev.activePhotoId) return p;
-        const nextAdj = applyPresetWithIntensity(p.adjustments, preset.adjustments, effIntensity);
-        return {
-          ...p,
-          historyPast: [...p.historyPast.slice(-(MAX_HISTORY - 1)), makeSnapshot(p, `Preset: ${preset.name}`)],
-          historyFuture: [],
-          adjustments: nextAdj,
-          activePresetId: presetId,
-          presetIntensity: effIntensity,
-          edited: !isEqualToBaseline(nextAdj) || p.masks.length > 0,
-        };
-      }),
-    }));
+    set((prev) => {
+      const nextAiPlans = { ...prev.aiPlansByPhotoId };
+      if (prev.activePhotoId) delete nextAiPlans[prev.activePhotoId];
+      return {
+        aiPlansByPhotoId: nextAiPlans,
+        recentPresetIds: [presetId, ...prev.recentPresetIds.filter((id) => id !== presetId)].slice(0, 16),
+        photos: prev.photos.map((p) => {
+          if (p.id !== prev.activePhotoId) return p;
+          const nextAdj = applyPresetWithIntensity(p.adjustments, preset.adjustments, effIntensity);
+          return {
+            ...p,
+            historyPast: [...p.historyPast.slice(-(MAX_HISTORY - 1)), makeSnapshot(p, `Preset: ${preset.name}`)],
+            historyFuture: [],
+            adjustments: nextAdj,
+            activePresetId: presetId,
+            presetIntensity: effIntensity,
+            edited: !isEqualToBaseline(nextAdj) || p.masks.length > 0,
+          };
+        }),
+      };
+    });
   },
 
   setPresetIntensity: (intensity) => {
@@ -723,23 +783,28 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       return;
     }
     const targetIds = toSelected ? s.selectedPhotoIds : s.activePhotoId ? [s.activePhotoId] : [];
-    set((prev) => ({
-      photos: prev.photos.map((p) => {
-        if (!targetIds.includes(p.id)) return p;
-        const pasted = cloneAdjustments(prev.copiedAdjustments!.adjustments);
-        // Preserve each target photo's non-destructive crop/geometry
-        pasted.transform = structuredClone(p.adjustments.transform);
-        return {
-          ...p,
-          historyPast: [...p.historyPast.slice(-(MAX_HISTORY - 1)), makeSnapshot(p, 'Paste Adjustments')],
-          historyFuture: [],
-          adjustments: pasted,
-          activePresetId: prev.copiedAdjustments!.activePresetId,
-          presetIntensity: prev.copiedAdjustments!.presetIntensity,
-          edited: !isEqualToBaseline(pasted) || p.masks.length > 0,
-        };
-      }),
-    }));
+    set((prev) => {
+      const nextAiPlans = { ...prev.aiPlansByPhotoId };
+      for (const id of targetIds) delete nextAiPlans[id];
+      return {
+        aiPlansByPhotoId: nextAiPlans,
+        photos: prev.photos.map((p) => {
+          if (!targetIds.includes(p.id)) return p;
+          const pasted = cloneAdjustments(prev.copiedAdjustments!.adjustments);
+          // Preserve each target photo's non-destructive crop/geometry
+          pasted.transform = structuredClone(p.adjustments.transform);
+          return {
+            ...p,
+            historyPast: [...p.historyPast.slice(-(MAX_HISTORY - 1)), makeSnapshot(p, 'Paste Adjustments')],
+            historyFuture: [],
+            adjustments: pasted,
+            activePresetId: prev.copiedAdjustments!.activePresetId,
+            presetIntensity: prev.copiedAdjustments!.presetIntensity,
+            edited: !isEqualToBaseline(pasted) || p.masks.length > 0,
+          };
+        }),
+      };
+    });
     get().pushToast(`Pasted adjustments to ${targetIds.length} photo${targetIds.length > 1 ? 's' : ''}.`, 'success');
   },
 
@@ -886,6 +951,194 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     set({ aiSession });
   },
 
+  runAiProEdit: (style = 'natural-pro') => {
+    const s = get();
+    const active = s.photos.find((p) => p.id === s.activePhotoId);
+    if (!active) return;
+
+    const existing = s.aiPlansByPhotoId[active.id];
+    const baseAdjustments = existing
+      ? cloneAdjustments(existing.baseAdjustments)
+      : cloneAdjustments(active.adjustments);
+    const plan = generateAiProEditPlan(active.previewData, baseAdjustments, style);
+    const styleMeta = getAiStyleMeta(style);
+    const blended = blendAdjustments(baseAdjustments, plan.targetAdjustments, styleMeta.defaultIntensity / 100);
+
+    set((prev) => ({
+      aiPlansByPhotoId: {
+        ...prev.aiPlansByPhotoId,
+        [active.id]: {
+          plan,
+          baseAdjustments,
+          intensity: styleMeta.defaultIntensity,
+          style,
+          modified: false,
+        },
+      },
+      photos: prev.photos.map((p) =>
+        p.id === active.id
+          ? {
+              ...p,
+              historyPast: [
+                ...p.historyPast.slice(-(MAX_HISTORY - 1)),
+                makeSnapshot(p, `AI Pro Edit (${styleMeta.label})`),
+              ],
+              historyFuture: [],
+              adjustments: blended,
+              activePresetId: null,
+              edited: !isEqualToBaseline(blended) || p.masks.length > 0,
+            }
+          : p,
+      ),
+    }));
+
+    get().pushToast(
+      `AI Pro Edit (${plan.sceneLabel} · ${styleMeta.label}): ${plan.deltaPills.slice(0, 3).join(', ') || 'balanced'}.`,
+      'success',
+    );
+  },
+
+  setAiProStyle: (style) => {
+    const s = get();
+    const active = s.photos.find((p) => p.id === s.activePhotoId);
+    if (!active) return;
+    const existing = s.aiPlansByPhotoId[active.id];
+    if (!existing) {
+      get().runAiProEdit(style);
+      return;
+    }
+
+    const baseAdjustments = cloneAdjustments(existing.baseAdjustments);
+    const plan = generateAiProEditPlan(active.previewData, baseAdjustments, style);
+    const styleMeta = getAiStyleMeta(style);
+    const blended = blendAdjustments(baseAdjustments, plan.targetAdjustments, styleMeta.defaultIntensity / 100);
+
+    set((prev) => ({
+      aiPlansByPhotoId: {
+        ...prev.aiPlansByPhotoId,
+        [active.id]: {
+          plan,
+          baseAdjustments,
+          intensity: styleMeta.defaultIntensity,
+          style,
+          modified: false,
+        },
+      },
+      photos: prev.photos.map((p) =>
+        p.id === active.id
+          ? {
+              ...p,
+              historyPast: [
+                ...p.historyPast.slice(-(MAX_HISTORY - 1)),
+                makeSnapshot(p, `AI Style: ${styleMeta.label}`),
+              ],
+              historyFuture: [],
+              adjustments: blended,
+              activePresetId: null,
+              edited: !isEqualToBaseline(blended) || p.masks.length > 0,
+            }
+          : p,
+      ),
+    }));
+  },
+
+  setAiProIntensity: (intensity) => {
+    const s = get();
+    const activeId = s.activePhotoId;
+    if (!activeId) return;
+    const existing = s.aiPlansByPhotoId[activeId];
+    if (!existing) return;
+    const clamped = Math.max(0, Math.min(100, intensity));
+    const blended = blendAdjustments(existing.baseAdjustments, existing.plan.targetAdjustments, clamped / 100);
+
+    set((prev) => ({
+      aiPlansByPhotoId: {
+        ...prev.aiPlansByPhotoId,
+        [activeId]: { ...existing, intensity: clamped, modified: false },
+      },
+      photos: prev.photos.map((p) =>
+        p.id === activeId
+          ? {
+              ...p,
+              adjustments: blended,
+              edited: !isEqualToBaseline(blended) || p.masks.length > 0,
+            }
+          : p,
+      ),
+    }));
+  },
+
+  applyAiProEditToSelected: async (style = 'natural-pro') => {
+    const s = get();
+    const targetIds = s.selectedPhotoIds.filter((id) => s.photos.some((p) => p.id === id));
+    if (targetIds.length === 0) return;
+    const styleMeta = getAiStyleMeta(style);
+
+    set({ aiBatchProgress: { current: 0, total: targetIds.length } });
+    const updates = new Map<string, { planState: PhotoAiPlanState; blended: AdjustmentParams }>();
+
+    for (let i = 0; i < targetIds.length; i++) {
+      const id = targetIds[i]!;
+      const photo = get().photos.find((p) => p.id === id);
+      if (!photo) continue;
+
+      const existing = get().aiPlansByPhotoId[id];
+      const baseAdjustments = existing
+        ? cloneAdjustments(existing.baseAdjustments)
+        : cloneAdjustments(photo.adjustments);
+      const plan = generateAiProEditPlan(photo.previewData, baseAdjustments, style);
+      const blended = blendAdjustments(baseAdjustments, plan.targetAdjustments, styleMeta.defaultIntensity / 100);
+
+      updates.set(id, {
+        planState: {
+          plan,
+          baseAdjustments,
+          intensity: styleMeta.defaultIntensity,
+          style,
+          modified: false,
+        },
+        blended,
+      });
+
+      set({ aiBatchProgress: { current: i + 1, total: targetIds.length } });
+      // Yield every 4 photos so large batch selections never freeze the UI thread
+      if ((i + 1) % 4 === 0 && i < targetIds.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+
+    set((prev) => {
+      const nextAiPlans = { ...prev.aiPlansByPhotoId };
+      for (const [id, entry] of updates.entries()) {
+        nextAiPlans[id] = entry.planState;
+      }
+      return {
+        aiPlansByPhotoId: nextAiPlans,
+        aiBatchProgress: null,
+        photos: prev.photos.map((p) => {
+          const entry = updates.get(p.id);
+          if (!entry) return p;
+          return {
+            ...p,
+            historyPast: [
+              ...p.historyPast.slice(-(MAX_HISTORY - 1)),
+              makeSnapshot(p, `Batch AI Pro (${styleMeta.label})`),
+            ],
+            historyFuture: [],
+            adjustments: entry.blended,
+            activePresetId: null,
+            edited: !isEqualToBaseline(entry.blended) || p.masks.length > 0,
+          };
+        }),
+      };
+    });
+
+    get().pushToast(
+      `Applied tailored AI Pro Edit (${styleMeta.label}) to ${updates.size} photo${updates.size > 1 ? 's' : ''}.`,
+      'success',
+    );
+  },
+
   setCompanionConfig: (companionEnabled, companionUrl) =>
     set((s) => ({
       companionEnabled,
@@ -922,6 +1175,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       showMaskOverlay: false,
       histogram: null,
       aiSession: null,
+      aiPlansByPhotoId: {},
+      aiBatchProgress: null,
       zoom: 0,
       panX: 0,
       panY: 0,
