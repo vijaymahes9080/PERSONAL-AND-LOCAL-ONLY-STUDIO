@@ -43,11 +43,12 @@ export const SliderControl: React.FC<SliderControlProps> = ({
             }
           }}
           title="Double-click label or slider to reset"
-          className={`cursor-pointer select-none truncate ${
-            isModified ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
+          className={`flex cursor-pointer select-none items-center gap-1.5 truncate ${
+            isModified ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
           }`}
         >
-          {label}
+          <span>{label}</span>
+          {isModified && <span className="h-1 w-1 rounded-full bg-[var(--accent)]" aria-hidden="true" />}
         </label>
         <div className="flex items-center gap-0.5">
           <input

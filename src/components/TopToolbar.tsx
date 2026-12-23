@@ -70,7 +70,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
   const canRedo = (activePhoto?.historyFuture.length ?? 0) > 0;
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-3">
+    <header className="pro-glass z-20 flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 shadow-[var(--shadow-sm)] sm:px-3.5">
       {/* Hidden file inputs */}
       <input ref={singleRef} type="file" accept={ACCEPTED_TYPES} className="hidden" onChange={handleFilePick} aria-label="Open photo file input" />
       <input ref={multiRef} type="file" accept={ACCEPTED_TYPES} multiple className="hidden" onChange={handleFilePick} aria-label="Open multiple photos file input" />
@@ -87,16 +87,16 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
 
       {/* Brand + Open Controls */}
       <div className="flex min-w-0 items-center gap-2">
-        <div className="flex items-center gap-2 pr-1">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#6d8bff] to-[#9a7bff] text-white shadow-sm">
+        <div className="flex items-center gap-2.5 pr-1">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#5b7bff] to-[#8358ff] text-white shadow-[0_4px_14px_var(--ai-glow)] ring-1 ring-white/20">
             <Camera className="h-4 w-4" />
           </div>
           <div className="hidden min-w-0 flex-col leading-tight sm:flex">
-            <span className="truncate text-[12px] font-semibold tracking-tight text-[var(--text-primary)]">
+            <span className="truncate text-[12.5px] font-semibold tracking-tight text-[var(--text-primary)]">
               Personal and Local Only Studio
             </span>
-            <span className="text-[9.5px] text-[var(--text-muted)]">
-              Zero uploads · Session-only memory
+            <span className="text-[9.5px] font-medium text-[var(--text-muted)]">
+              Pro Max · Zero uploads · Offline PWA
             </span>
           </div>
         </div>
@@ -134,7 +134,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
       </div>
 
       {/* Center editing actions */}
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]/75 p-1 shadow-[var(--shadow-sm)]">
         <button
           type="button"
           onClick={undo}
@@ -319,7 +319,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onToggleLeft, onToggleRi
           type="button"
           onClick={() => setExportOpen(true)}
           disabled={photos.length === 0}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 text-[11px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-40"
+          className="pro-export-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[11px] font-semibold disabled:opacity-40"
           title="Export edited photograph(s) (Ctrl+E)"
         >
           <Download className="h-3.5 w-3.5" />

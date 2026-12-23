@@ -130,7 +130,7 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
 
   if (!photo) {
     return (
-      <aside className="flex h-full w-full flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-[296px] lg:shrink-0">
+      <aside className="pro-glass flex h-full w-full flex-col border-l border-[var(--border-subtle)] lg:w-[308px] lg:shrink-0">
         <HistogramPanel />
         <div className="flex flex-1 items-center justify-center p-6 text-center text-[11.5px] text-[var(--text-muted)]">
           Upload a photograph to access tone, colour, curves, HSL, grading, masking, and local enhancement controls.
@@ -143,7 +143,7 @@ export const RightSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onClose
   const activeMask = photo.masks.find((m) => m.id === activeMaskId) ?? null;
 
   return (
-    <aside className="flex h-full w-full flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-[296px] lg:shrink-0">
+    <aside className="pro-glass flex h-full w-full flex-col border-l border-[var(--border-subtle)] lg:w-[308px] lg:shrink-0">
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5 lg:hidden">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
           Adjustments

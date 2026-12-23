@@ -331,7 +331,7 @@ export const EditorCanvas: React.FC = () => {
       onDragLeave={() => setDragOver(false)}
       onDrop={handleDrop}
       onWheel={handleWheel}
-      className={`relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--canvas-bg)] ${
+      className={`pro-canvas-stage relative flex min-h-0 flex-1 flex-col overflow-hidden ${
         dragOver ? 'ring-2 ring-inset ring-[var(--accent)]' : ''
       }`}
     >
@@ -376,32 +376,36 @@ export const EditorCanvas: React.FC = () => {
       )}
 
       {!activePhoto ? (
-        /* Empty Studio Dropzone */
+        /* Pro Max Empty Studio Dropzone */
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-          <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)]/80 px-8 py-10 shadow-sm">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6d8bff]/25 to-[#9a7bff]/25 text-[var(--accent)] ring-1 ring-[var(--accent)]/30">
-              <Upload className="h-6 w-6" />
+          <div className="pro-empty-card ai-enter flex max-w-lg flex-col items-center gap-5 rounded-3xl px-9 py-11">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#5b7bff] to-[#8358ff] text-white shadow-[0_10px_30px_var(--ai-glow)] ring-1 ring-white/25">
+              <Upload className="h-7 w-7" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
+                Pro Max Workstation · 100% Local
+              </div>
+              <h1 className="text-[22px] font-bold tracking-tight text-[var(--text-primary)]">
                 Personal and Local Only Studio
               </h1>
-              <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
-                Drop photographs here, paste from clipboard (<kbd className="rounded bg-[var(--bg-elevated)] px-1">Ctrl+V</kbd>), or open local files/folders. Everything executes privately in your browser.
+              <p className="mt-2 max-w-sm text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+                Drop RAW, HEIC, TIFF, or JPEG photos here, paste (<kbd className="pro-kbd">Ctrl+V</kbd>), or open local folders. Zero uploads — everything runs privately on your GPU.
               </p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                className="pro-export-btn inline-flex h-10 items-center gap-2 rounded-xl px-5 text-[12.5px] font-semibold"
               >
                 <ImagePlus className="h-4 w-4" /> Open Photos
               </button>
               <button
                 type="button"
                 onClick={() => folderInputRef.current?.click()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 text-[12.5px] font-medium text-[var(--text-primary)] shadow-[var(--shadow-sm)] hover:bg-[var(--bg-hover)]"
               >
                 <FolderOpen className="h-4 w-4" /> Open Folder
               </button>

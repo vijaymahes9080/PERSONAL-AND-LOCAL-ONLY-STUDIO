@@ -30,7 +30,7 @@ export const Filmstrip: React.FC = () => {
   if (photos.length === 0) return null;
 
   return (
-    <footer className="flex shrink-0 flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+    <footer className="pro-glass z-10 flex shrink-0 flex-col border-t border-[var(--border-subtle)] shadow-[var(--shadow-md)]">
       {/* Batch action bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1 text-[10.5px]">
         <div className="flex items-center gap-2 text-[var(--text-secondary)]">
@@ -125,12 +125,12 @@ export const Filmstrip: React.FC = () => {
                 }
               }}
               aria-label={`Select photo ${photo.name}`}
-              className={`group relative h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-md border-2 transition ${
+              className={`group relative h-[60px] w-[86px] shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 shadow-[var(--shadow-sm)] transition duration-150 ${
                 isActive
-                  ? 'border-[var(--accent)] shadow-sm'
+                  ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30'
                   : isSel
-                    ? 'border-[var(--accent-violet)]/80'
-                    : 'border-transparent hover:border-[var(--border-strong)]'
+                    ? 'border-[var(--accent-violet)]/85'
+                    : 'border-transparent hover:-translate-y-0.5 hover:border-[var(--border-strong)]'
               }`}
             >
               {photo.thumbnailUrl ? (

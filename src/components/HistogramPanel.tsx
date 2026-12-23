@@ -66,20 +66,25 @@ export const HistogramPanel: React.FC = () => {
 
   return (
     <div className="border-b border-[var(--border-subtle)] px-3 py-2.5">
-      <div className="mb-1.5 flex items-center justify-between text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+      <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
         <span>RGB Histogram</span>
-        <span className="font-mono normal-case">
+        <span className="ai-tabular rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[9px] font-medium normal-case text-[var(--text-secondary)]">
           {lastBackend ? `${lastBackend.toUpperCase()}${lastRenderMs !== null ? ` · ${Math.round(lastRenderMs)}ms` : ''}` : 'Idle'}
         </span>
       </div>
-      <div className="overflow-hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-root)]">
+      <div className="pro-scope overflow-hidden rounded-lg">
         <canvas
           ref={canvasRef}
           width={256}
           height={72}
-          className="block h-[68px] w-full"
+          className="block h-[72px] w-full"
           aria-label="Live RGB and luminance histogram"
         />
+      </div>
+      <div className="mt-1 flex justify-between text-[8.5px] font-medium uppercase tracking-widest text-[var(--text-muted)]">
+        <span>Shadows</span>
+        <span>Midtones</span>
+        <span>Highlights</span>
       </div>
     </div>
   );

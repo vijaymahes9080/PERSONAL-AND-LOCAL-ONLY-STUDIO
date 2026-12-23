@@ -92,10 +92,10 @@ const PresetTile: React.FC<{
   return (
     <div
       ref={ref}
-      className={`group relative overflow-hidden rounded-md border transition ${
+      className={`group relative overflow-hidden rounded-lg border shadow-[var(--shadow-sm)] transition duration-150 ${
         isActive
-          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-          : 'border-[var(--border-subtle)] bg-[var(--bg-root)] hover:border-[var(--border-strong)]'
+          ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/35'
+          : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)]'
       }`}
     >
       <button
@@ -109,7 +109,7 @@ const PresetTile: React.FC<{
             <img
               src={thumb}
               alt={`${preset.name} preset preview`}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.04]"
               draggable={false}
             />
           ) : (
@@ -289,7 +289,7 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
   };
 
   return (
-    <aside className="flex h-full w-full flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:w-[272px] lg:shrink-0">
+    <aside className="pro-glass flex h-full w-full flex-col border-r border-[var(--border-subtle)] lg:w-[280px] lg:shrink-0">
       <input ref={importPresetRef} type="file" accept=".json,application/json" className="hidden" onChange={handleImportPreset} aria-label="Import preset JSON" />
       <input ref={importLutRef} type="file" accept=".cube,.txt" className="hidden" onChange={handleImportLut} aria-label="Import .cube LUT file" />
 
