@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Personal and Local Only Studio — privacy-first, offline-capable, browser-native professional photo editing studio.",
+  "author": "Vijay Mahes <Vijaypradhap2004@gmail.com>",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
