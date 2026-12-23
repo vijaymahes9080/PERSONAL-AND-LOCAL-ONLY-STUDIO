@@ -74,7 +74,8 @@ export const App: React.FC = () => {
       const isInput =
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT';
+        target?.tagName === 'SELECT' ||
+        Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape') {
         useStudioStore.getState().setExportOpen(false);
@@ -98,6 +99,13 @@ export const App: React.FC = () => {
         e.preventDefault();
         if (useStudioStore.getState().photos.length > 0) {
           useStudioStore.getState().setExportOpen(true);
+        }
+        return;
+      }
+      if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+        if (useStudioStore.getState().activePhotoId) {
+          e.preventDefault();
+          useStudioStore.getState().runAiProEdit();
         }
         return;
       }
