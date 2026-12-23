@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   ALL_PRESET_CATEGORIES,
+  BEST_OF_BEST_PRESETS,
   BUILT_IN_PRESETS,
   PRESET_COLLECTIONS,
   findPresetById,
@@ -152,7 +153,7 @@ const PresetTile: React.FC<{
 };
 
 export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseMobile }) => {
-  const [tab, setTab] = useState<'presets' | 'favs' | 'recent' | 'custom' | 'luts'>('presets');
+  const [tab, setTab] = useState<'best' | 'presets' | 'favs' | 'recent' | 'custom' | 'luts'>('best');
   const [collection, setCollection] = useState<string>('All');
   const [category, setCategory] = useState<string>('All');
   const [search, setSearch] = useState('');
@@ -210,7 +211,8 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
   const filteredPresets = useMemo(() => {
     const q = search.trim().toLowerCase();
     let pool: readonly PresetDefinition[] = [];
-    if (tab === 'presets') pool = [...customPresets, ...BUILT_IN_PRESETS];
+    if (tab === 'best') pool = BEST_OF_BEST_PRESETS;
+    else if (tab === 'presets') pool = [...customPresets, ...BUILT_IN_PRESETS];
     else if (tab === 'favs') {
       pool = favouritePresetIds
         .map((id) => findPresetById(id, customPresets))
@@ -306,9 +308,10 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
         )}
       </div>
 
-      <div className="grid grid-cols-5 border-b border-[var(--border-subtle)] bg-[var(--bg-root)]/40 text-[10px]">
+      <div className="grid grid-cols-6 border-b border-[var(--border-subtle)] bg-[var(--bg-root)]/40 text-[9.5px]">
         {(
           [
+            ['best', 'Best'],
             ['presets', 'All'],
             ['favs', 'Favs'],
             ['recent', 'Recent'],
@@ -322,7 +325,7 @@ export const LeftSidebar: React.FC<{ onCloseMobile?: () => void }> = ({ onCloseM
             onClick={() => setTab(key)}
             className={`py-2 font-medium transition ${
               tab === key
-                ? 'border-b-2 border-[var(--accent)] text-[var(--text-primary)]'
+                ? 'border-b-2 border-[var(--accent)] font-semibold text-[var(--text-primary)]'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
